@@ -18,7 +18,7 @@ jobs:
       - name: Checkout device repository
         uses: actions/checkout@v4
 
-      - name: Build Ubuntu 16.04 builder
+      - name: Build Ubuntu 18.04 TWRP builder
         run: docker build -t ac70hello-twrp-builder .github/docker
 
       - name: Build recovery image

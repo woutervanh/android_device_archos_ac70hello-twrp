@@ -17,7 +17,25 @@ fi
 
 repo sync -c --force-sync --no-clone-bundle --no-tags -j"$JOBS"
 
-git -C bootable/recovery fetch --depth=1 origin "$RECOVERY_COMMIT"
+rm -rf vendor/omni
+git clone --depth=1 --branch android-8.1 \
+    https://github.com/TeamWin/android_vendor_omni vendor/omni
+
+if ! git -C bootable/recovery cat-file -e "$RECOVERY_COMMIT^{commit}" 2>/dev/null; then
+    fetched=false
+    for source_url in \
+        https://github.com/TeamWin/android_bootable_recovery \
+        $(git -C bootable/recovery remote get-url origin 2>/dev/null || true); do
+        if git -C bootable/recovery fetch --depth=1 "$source_url" "$RECOVERY_COMMIT"; then
+            fetched=true
+            break
+        fi
+    done
+    if [[ "$fetched" != true ]]; then
+        echo "Cannot obtain recovery commit $RECOVERY_COMMIT" >&2
+        exit 1
+    fi
+fi
 git -C bootable/recovery checkout --detach "$RECOVERY_COMMIT"
 
 rm -rf device/archos/ac70hello
@@ -34,8 +52,10 @@ export JACK_SERVER=false
 export ALLOW_MISSING_DEPENDENCIES=true
 export LC_ALL=C
 
+set +u
 source build/envsetup.sh >/dev/null
 lunch omni_ac70hello-eng >/dev/null
+set -u
 
 make -j"$JOBS" recovery
 rm -f \

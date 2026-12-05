@@ -1,6 +1,7 @@
-FROM ubuntu:16.04
+FROM ubuntu:18.04
 
-RUN sed -i 's/archive\\.ubuntu\\.com/old-releases\\.ubuntu\\.com/g; s/security\\.ubuntu\\.com/old-releases\\.ubuntu\\.com/g' /etc/apt/sources.list \
+RUN sed -i 's/^# deb-src/deb-src/' /etc/apt/sources.list \
+    && sed -i 's/main$/main universe/' /etc/apt/sources.list \
     && apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         bc bison build-essential ccache curl flex g++-multilib gcc-multilib git gnupg \
