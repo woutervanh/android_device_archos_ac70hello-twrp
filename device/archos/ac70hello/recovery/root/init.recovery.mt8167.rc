@@ -44,9 +44,15 @@ on boot
     exec - root root -- /sbin/sh /sbin/prep-linker.sh
     wait /dev/trustzone 10
     start decrypt_hwsm
+    start prepare_vendor
+
+on property:sys.twrp.vendor=ready
     exec - root root -- /sbin/sleep 2
     start decrypt_km
     start wait_keymaster
+
+on property:sys.twrp.vendor=timeout
+    setprop sys.twrp.keymaster timeout
 
 on property:sys.twrp.keymaster=ready
     start recovery
@@ -63,6 +69,13 @@ service decrypt_hwsm /sbin/hwservicemanager
     user root
     group root
     setenv LD_LIBRARY_PATH /sbin:/vendor/lib64/hw:/vendor/lib64
+    seclabel u:r:recovery:s0
+
+service prepare_vendor /sbin/mount-vendor.sh
+    disabled
+    oneshot
+    user root
+    group root
     seclabel u:r:recovery:s0
 
 service decrypt_km /vendor/bin/hw/android.hardware.keymaster@3.0-service

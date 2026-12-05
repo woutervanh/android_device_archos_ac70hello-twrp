@@ -41,6 +41,8 @@ git -C bootable/recovery checkout --detach "$RECOVERY_COMMIT"
 rm -rf device/archos/ac70hello
 mkdir -p device/archos
 cp -a "$REPO_ROOT/device/archos/ac70hello" device/archos/ac70hello
+# Git does not preserve the empty recovery mount-point directories.
+mkdir -p device/archos/ac70hello/recovery/root/{acct,cache,config,data,dev,mnt,oem,proc,storage,sys,system,vendor}
 
 git -C bootable/recovery apply --check \
     "$REPO_ROOT/patches/bootable/recovery/standalone-decrypt.patch"

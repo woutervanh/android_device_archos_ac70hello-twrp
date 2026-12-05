@@ -132,7 +132,7 @@ Moved TWRP workspace to ~/twrp-aosp81 on do 03 dec 2026 22:42:34 CET
 - The standalone image did not reach a state where automatic decryption could be verified. No system or userdata partitions were flashed during this attempt.
 
 ## 2026-12-04 07:55 — Standalone (system-independent) decryption working
-- Root causes of the earlier boot-logo hang/failures: `lshal` blocks forever if hwservicemanager is down (now bounded per call and killed); the ramdisk hwservicemanager aborted for lack of SELinux hwservice context files (now bundled as `/plat_hwservice_contexts` from AOSP sepolicy and `/nonplat_hwservice_contexts` copied from the device vendor); the vendor Keymaster interpreter is `/system/bin/linker64`, now provided by `sbin/prep-linker.sh` (symlink to `/sbin/linker64`) run from init `on boot`.
+- Root causes of the earlier boot-logo hang/failures: `lshal` blocks forever if hwservicemanager is down (now bounded per call and killed); the ramdisk hwservicemanager aborted for lack of SELinux hwservice context files (now bundled as `/plat_hwservice_contexts` from AOSP sepolicy and `/nonplat_hwservice_contexts` copied from the device vendor); the vendor Keymaster interpreter is `/system/bin/linker64`, present in the working offline ramdisk as a symlink to `/sbin/linker64`.
 - Recovery no longer mounts `/system` at all. It uses ramdisk `/sbin/hwservicemanager`, `/sbin/lshal`, HIDL libs, with only the vendor Keymaster HAL and TEE libs from `/vendor`.
 - Image: `artifacts/twrp-standalone-v4.img`, 16,381,952 bytes (fits 16 MiB), SHA-256 `41f98af6aa00219819de3855b7b789ce67370b7b89c6fe148ac3174a33399423`. Flashed to recovery only.
 - Verified over two recovery boots: `sys.twrp.keymaster=ready`, `/data` auto-decrypted on dm-0, `/system` not mounted, helpers stopped after decrypt. No system/vendor/data writes.
@@ -194,3 +194,11 @@ Added manifest `os` block handling (UpdateManager.startOsUpdate): compares ro.bu
 - recovery and recoveryimage completed successfully.
 - Rebuilt image SHA-256: 8c3dc0d9440f23ddfce2d310d9d9c3bc6e78155c347cd41a6905e55bd85a59bb.
 - Wrapper fixed stale recovery output cleanup so recovery and ramdisk outputs are removed correctly.
+
+## 2026-12-05 — Actions image compared with working offline image
+- Run #23 (commit `cd177e6`) boots TWRP and mounts `/vendor` read-only, but Keymaster times out. The init log reports `cannot execve('/vendor/bin/hw/android.hardware.keymaster@3.0-service'): No such file or directory`.
+- Compared the ramdisks directly: offline `twrp-standalone-v4.img` contains `system/bin/linker64 -> /sbin/linker64`; the Actions image omitted `system/bin/linker64`. `readelf` confirms the vendor service requires `/system/bin/linker64` as its ELF interpreter.
+- On the running device, creating that same symlink makes the Keymaster process run and HIDL register `IKeymasterDevice/default`. The timeout property was already set earlier in that boot, so automatic decryption is not confirmed.
+- Added the offline symlink to the tracked recovery root at `device/archos/ac70hello/recovery/root/system/bin/linker64`; no init or helper-script changes were needed.
+- Run #24 (commit `8e2529c`) image SHA-256 `617fb4616f5b904ff4051028c981ba60738e39fe51448974f24d0e187977e2e4`, 16,381,952 bytes. Flashed only recovery. TWRP reports `sys.twrp.keymaster=ready`, mounts `/vendor` read-only, registers `IKeymasterDevice/default`, and decrypts `/data` to `/dev/block/dm-0`; `/data` itself still does not mount.
+- The full ramdisk comparison found the remaining exact layout difference: offline contains empty `acct`, `cache`, `config`, `data`, `oem`, and `storage` directories absent from Actions. Added these to the build copy step because Git does not preserve empty directories; rebuild and retest recovery-only.
