@@ -1,0 +1,53 @@
+name: Build TWRP
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout device repository
+        uses: actions/checkout@v4
+
+      - name: Build Ubuntu 16.04 builder
+        run: docker build -t ac70hello-twrp-builder .github/docker
+
+      - name: Build recovery image
+        env:
+          JOBS: 8
+        run: |
+          mkdir -p source artifacts
+          docker run --rm \
+            --entrypoint /bin/bash \
+            -v "$GITHUB_WORKSPACE:/repo" \
+            -v "$GITHUB_WORKSPACE/source:/work" \
+            -v "$GITHUB_WORKSPACE/build-output:/out" \
+            -w /work \
+            -e REPO_ROOT=/repo \
+            -e SOURCE_ROOT=/work \
+            -e JOBS="$JOBS" \
+            -e OUT_DIR=/out \
+            ac70hello-twrp-builder \
+            -lc 'source /repo/scripts/build-twrp.sh'
+
+      - name: Record image checksum
+        run: |
+          sha256sum artifacts/recovery.img
+          sha256sum artifacts/recovery.img >> "$GITHUB_STEP_SUMMARY"
+          ls -lh artifacts/recovery.img
+
+      - name: Upload recovery image
+        uses: actions/upload-artifact@v4
+        with:
+          name: twrp-standalone-ac70hello
+          path: artifacts/recovery.img
+          if-no-files-found: error

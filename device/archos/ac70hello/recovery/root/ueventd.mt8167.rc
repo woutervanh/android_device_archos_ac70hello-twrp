@@ -1,0 +1,2 @@
+/sys/devices/platform/leds-mt65xx/leds/lcd-backlight/delay_off 0664 system system
+/sys/devices/platform/leds-mt65xx/leds/lcd-backlight/delay_on 0664 system system
